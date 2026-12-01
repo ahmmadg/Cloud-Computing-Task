@@ -15,19 +15,37 @@ import com.example.cloudcomputingtask.MainActivity
 
 object NotificationHelper {
 
-    private const val CHANNEL_ID = "checkout_channel"
-    private const val CHANNEL_NAME = "Checkout & Task Notifications"
-    private const val CHANNEL_DESC = "Notifications sent upon completing checkout and tasks"
+    private const val CHECKOUT_CHANNEL_ID = "checkout_channel"
+    private const val CHECKOUT_CHANNEL_NAME = "Checkout & Task Notifications"
+    private const val CHECKOUT_CHANNEL_DESC = "Notifications sent upon completing checkout and tasks"
 
+    const val FCM_CHANNEL_ID = "fcm_channel"
+    private const val FCM_CHANNEL_NAME = "Cloud Push Notifications"
+    private const val FCM_CHANNEL_DESC = "Remote push notifications received via Firebase Cloud Messaging"
+
+    /** Creates notification channels required for local order alerts and FCM push messages. */
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val importance = NotificationManager.IMPORTANCE_HIGH
-            val channel = NotificationChannel(CHANNEL_ID, CHANNEL_NAME, importance).apply {
-                description = CHANNEL_DESC
-            }
-            val notificationManager: NotificationManager =
+            val notificationManager =
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.createNotificationChannel(channel)
+
+            val checkoutChannel = NotificationChannel(
+                CHECKOUT_CHANNEL_ID,
+                CHECKOUT_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = CHECKOUT_CHANNEL_DESC
+            }
+
+            val fcmChannel = NotificationChannel(
+                FCM_CHANNEL_ID,
+                FCM_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = FCM_CHANNEL_DESC
+            }
+
+            notificationManager.createNotificationChannels(listOf(checkoutChannel, fcmChannel))
         }
     }
 
@@ -36,21 +54,50 @@ object NotificationHelper {
         customerName: String,
         productName: String
     ) {
+        showNotification(
+            context = context,
+            channelId = CHECKOUT_CHANNEL_ID,
+            title = "Order Placed - Task Completed!",
+            body = "Thank you $customerName! Your order for '$productName' has been saved.",
+            bigText = "Thank you $customerName!\nYour order for '$productName' was successfully processed, uploaded to Firebase, and the task is complete!"
+        )
+    }
+
+    /** Displays a push notification received from Firebase Cloud Messaging. */
+    fun sendCloudNotification(
+        context: Context,
+        title: String,
+        body: String
+    ) {
+        showNotification(
+            context = context,
+            channelId = FCM_CHANNEL_ID,
+            title = title,
+            body = body,
+            bigText = body
+        )
+    }
+
+    private fun showNotification(
+        context: Context,
+        channelId: String,
+        title: String,
+        body: String,
+        bigText: String
+    ) {
         createNotificationChannel(context)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ActivityCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
-                // Permission not granted, skip notification or return
-                return
-            }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ActivityCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
         }
 
         val intent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         val pendingIntent = PendingIntent.getActivity(
             context,
@@ -59,14 +106,11 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Order Placed - Task Completed!")
-            .setContentText("Thank you $customerName! Your order for '$productName' has been saved.")
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText("Thank you $customerName!\nYour order for '$productName' was successfully processed, uploaded to Firebase, and the task is complete!")
-            )
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
