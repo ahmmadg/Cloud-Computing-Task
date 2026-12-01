@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "562935207555",
+    "project_id": "cloud-computing-task-56aa8",
+    "storage_bucket": "cloud-computing-task-56aa8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:562935207555:android:aadb62b24bc7813755adb6",
+        "android_client_info": {
+          "package_name": "com.example.cloudcomputingtask"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAKFC4tlN0YmVIif3a6unW2BHveAjvREiE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
