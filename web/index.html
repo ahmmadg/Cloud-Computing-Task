@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-festive="on">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudMart — File Ledger</title>
+  <meta name="description" content="Live archive of files uploaded from the CloudMart Android client, backed by Firebase Storage and Realtime Database." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2318181b'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h6' stroke='%23f6f3ec' stroke-width='2.2' stroke-linecap='square'/%3E%3Ccircle cx='22.5' cy='21' r='2.5' fill='%233b66f5'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("cloudmart-theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
+        document.documentElement.setAttribute("data-theme", theme);
+        var festive = localStorage.getItem("cloudmart-festive");
+        document.documentElement.setAttribute("data-festive", festive === "off" ? "off" : "on");
+      } catch (e) {
+        document.documentElement.setAttribute("data-theme", "light");
+        document.documentElement.setAttribute("data-festive", "on");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div id="festiveLayer" class="festive-layer" aria-hidden="true"></div>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <a href="/" class="wordmark" aria-label="CloudMart File Ledger Home">
+        <span class="wordmark-mark" aria-hidden="true"></span>
+        <span class="wordmark-main">CloudMart</span>
+        <span class="wordmark-sep" aria-hidden="true">/</span>
+        <span class="wordmark-sub">file ledger</span>
+      </a>
+
+      <div class="masthead-right">
+        <span id="statusBadge" class="status-indicator status-connecting" role="status" aria-live="polite">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="statusText">connecting</span>
+        </span>
+
+        <button id="festiveToggle" type="button" class="text-control festive-btn" aria-pressed="true" aria-label="Toggle festive holiday emojis and theme" title="Toggle Christmas theme & floating emojis">
+          <span id="festiveToggleLabel">Festive: On</span>
+        </button>
+
+        <button id="themeToggle" type="button" class="text-control" aria-label="Switch color theme" title="Switch light or dark theme">
+          <span id="themeToggleLabel">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell workspace">
+    <div id="modeBanner" class="notice-strip hidden" role="note">
+      <span class="notice-tag">preview</span>
+      <p id="modeBannerText" class="notice-copy"></p>
+      <button id="restoreMockTopBtn" type="button" class="notice-link hidden">Restore samples</button>
+    </div>
+
+    <section class="hero" aria-label="Archive overview">
+      <div class="hero-copy">
+        <h1 class="hero-title">Shared files, indexed live.</h1>
+        <p class="hero-meta">
+          <span class="meta-pair"><span class="meta-k">project</span> <code id="projectIdLabel">cloud-computing-task-56aa8</code></span>
+          <span class="meta-sep" aria-hidden="true">&middot;</span>
+          <span class="meta-pair"><span class="meta-k">node</span> <code id="dbNodeLabel">/links</code></span>
+        </p>
+      </div>
+
+      <dl class="ledger-metrics" aria-label="Live archive metrics">
+        <div class="metric">
+          <dt>Records</dt>
+          <dd id="statTotalFiles">—</dd>
+        </div>
+        <div class="metric">
+          <dt>Stored</dt>
+          <dd id="statTotalSize">—</dd>
+        </div>
+        <div class="metric">
+          <dt>Types</dt>
+          <dd id="statCategories">—</dd>
+        </div>
+        <div class="metric">
+          <dt>Latest</dt>
+          <dd id="statLatestUpload" class="metric-sm">—</dd>
+        </div>
+      </dl>
+    </section>
+
+    <section class="controls-bar" aria-label="Filter and search controls">
+      <nav id="filterTabs" class="filter-tabs" aria-label="File category tabs"></nav>
+
+      <div class="controls-right">
+        <div class="search-wrap">
+          <svg class="search-glyph" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="square" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.8-3.8" />
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            class="search-field"
+            placeholder="Filter by name, url, or id…"
+            aria-label="Filter uploaded files"
+            autocomplete="off"
+          />
+          <kbd id="searchHint" class="kbd-hint" aria-hidden="true">/</kbd>
+          <button id="clearSearchBtn" type="button" class="clear-x hidden" aria-label="Clear search">&times;</button>
+        </div>
+
+        <label for="sortSelect" class="sr-only">Sort records</label>
+        <select id="sortSelect" class="sort-select">
+          <option value="newest">Sort: Newest</option>
+          <option value="oldest">Sort: Oldest</option>
+          <option value="name">Sort: Name A–Z</option>
+          <option value="size">Sort: Largest</option>
+        </select>
+      </div>
+    </section>
+
+    <section id="errorBanner" class="error-strip hidden" role="alert">
+      <div class="error-strip-copy">
+        <strong id="errorTitle">Unable to read /links</strong>
+        <p id="errorMessage"></p>
+      </div>
+      <button id="retryBtn" type="button" class="btn btn-outline btn-sm">Retry</button>
+    </section>
+
+    <section class="ledger-section" aria-label="Download links table">
+      <div class="table-wrap">
+        <table id="linksTable" class="ledger-table">
+          <thead>
+            <tr>
+              <th scope="col" class="col-idx">#</th>
+              <th scope="col">File</th>
+              <th scope="col">Format / Size</th>
+              <th scope="col">Uploaded</th>
+              <th scope="col">Download Link</th>
+              <th scope="col" class="col-action">Action</th>
+            </tr>
+          </thead>
+          <tbody id="linksTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="emptyState" class="empty-block hidden">
+        <p class="empty-kicker">empty ledger</p>
+        <h2 id="emptyTitle" class="empty-title">No files uploaded yet.</h2>
+        <p id="emptyDescription" class="empty-desc">
+          Upload any file from the CloudMart Android client and its download link will appear here immediately.
+        </p>
+        <div class="empty-actions">
+          <button id="resetFiltersBtn" type="button" class="btn btn-outline hidden">Clear filters</button>
+          <button id="restoreMockBtn" type="button" class="btn btn-solid hidden">Restore sample records</button>
+        </div>
+      </div>
+
+      <div class="ledger-foot">
+        <span id="resultsCount">loading…</span>
+        <span class="foot-hint">Click any row to inspect metadata &middot; Press <kbd>/</kbd> to search</span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span>CloudMart &mdash; Task 4&amp;5 Web Client</span>
+      <span class="mono-dim">Firebase Hosting &middot; Realtime Database &middot; Shared with Android</span>
+    </div>
+  </footer>
+
+  <!-- Right-hand Inspector Drawer -->
+  <div id="detailBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="detailDrawer" class="drawer hidden" role="dialog" aria-modal="true" aria-labelledby="detailTitle" aria-label="File inspector">
+    <div class="drawer-head">
+      <span class="drawer-kicker">record inspector</span>
+      <button id="closeDetailBtn" type="button" class="close-btn" aria-label="Close inspector">Esc</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="drawer-title-wrap">
+        <span id="detailTypeStamp" class="ext-stamp">FILE</span>
+        <h2 id="detailTitle" class="drawer-title"></h2>
+        <p id="detailSubtitle" class="drawer-sub"></p>
+      </div>
+
+      <figure id="detailPreviewWrap" class="drawer-preview hidden">
+        <img id="detailPreviewImg" alt="Uploaded file preview" loading="lazy" />
+      </figure>
+
+      <dl id="detailMetaList" class="inspector-meta"></dl>
+    </div>
+
+    <div class="drawer-foot">
+      <button id="detailDeleteBtn" type="button" class="btn btn-delete-ghost">Delete</button>
+      <div class="drawer-foot-right">
+        <button id="detailCopyUrlBtn" type="button" class="btn btn-outline">Copy URL</button>
+        <a id="detailOpenLink" class="btn btn-solid" href="#" target="_blank" rel="noopener noreferrer">Open file &nearr;</a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Delete Confirmation Modal -->
+  <div id="deleteModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" aria-describedby="deleteModalDesc">
+    <div class="modal-box">
+      <p class="modal-kicker">confirm deletion</p>
+      <h2 id="deleteModalTitle" class="modal-heading">Remove this record?</h2>
+      <p id="deleteModalDesc" class="modal-copy">
+        <strong id="deleteFileName"></strong> will be deleted permanently from Realtime Database path <code id="deletePathLabel">/links</code>.
+      </p>
+      <div class="modal-buttons">
+        <button id="cancelDeleteBtn" type="button" class="btn btn-outline">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="btn btn-danger">Delete record</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
